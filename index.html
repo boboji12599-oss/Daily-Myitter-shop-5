@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daily myitter - ကျန်ငွေစာရင်း</title>
+  <meta name="theme-color" content="#15803d" />
+  <link id="appIconLink" rel="icon" type="image/svg+xml" />
+  <link id="appleIconLink" rel="apple-touch-icon" />
+  <link id="manifestLink" rel="manifest" />
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --green: #15803d;
+      --red: #dc2626;
+      --blue: #2563eb;
+      --slate: #374151;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Noto Sans Myanmar", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 14px;
+    }
+    .container { max-width: 860px; margin: 0 auto; }
+    .header-sub { color: var(--muted); font-size: 13px; margin-bottom: 10px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 9px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      background: var(--slate);
+    }
+    button.green { background: var(--green); }
+    button.red { background: var(--red); }
+    button.blue { background: var(--blue); }
+    button.sm { padding: 6px 10px; font-size: 12px; }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .stat-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .stat-value { font-size: 18px; font-weight: 700; }
+    .green-txt { color: var(--green); }
+    .red-txt { color: var(--red); }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .edit-banner {
+      display: none;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e40af;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+    h2 { margin: 0 0 10px; font-size: 16px; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    input, select {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 14px;
+      background: #fff;
+    }
+    input[readonly] { background: #f9fafb; font-weight: 700; }
+
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 720px; }
+    th, td {
+      padding: 9px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    th { color: var(--muted); font-weight: 600; }
+    .actions { display: flex; gap: 6px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header-sub">
+      ၅မိုင် သံတောင်လမ်း၊ တောင်ငူ · Customer လက်ကျန်စာရင်း
+    </div>
+
+    <div class="toolbar">
+      <button class="sm" onclick="exportCSV()">CSV Export</button>
+      <button class="sm" onclick="backupJSON()">Backup JSON</button>
+      <button class="sm" onclick="document.getElementById('restoreFile').click()">Restore JSON</button>
+      <input id="restoreFile" type="file" accept="application/json" style="display:none" onchange="restoreJSON(event)" />
+      <button class="sm red" onclick="resetAll()">အကုန်ဖျက် (Reset)</button>
+    </div>
+
+    <div class="summary-grid">
+      <div class="stat-card">
+        <div class="stat-label">စုစုပေါင်း ယခင်ကျန်ငွေ</div>
+        <div class="stat-value green-txt" id="sumPrev">0 Ks</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">စုစုပေါင်း ယနေ့ဝယ်ငွေ</div>
+        <div class="stat-value green-txt" id="sumToday">0 Ks</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">စုစုပေါင်း ပေးငွေ</div>
+        <div class="stat-value" id="sumPaid">0 Ks</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">စုစုပေါင်း ကျန်ငွေ</div>
+        <div class="stat-value red-txt" id="sumBalance">0 Ks</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 id="formTitle">Customer ထည့်ရန် / စာရင်းပေါင်းရန်</h2>
+      <div class="edit-banner" id="editBanner">
+        ပြင်ဆင်နေသည်: <b id="editingName"></b> — ဂဏန်းတွေကို ပြင်ပြီး "ပြင်ဆင်မှု သိမ်းမည်" ကို နှိပ်ပါ။
+      </div>
+      <div class="form-grid">
+        <div id="customerSelectWrap">
+          <label>Customer</label>
+          <select id="customerSelect" onchange="calcPreview()"></select>
+        </div>
+        <div>
+          <label>Customer အမည်</label>
+          <input id="newCustomerName" type="text" placeholder="အမည်" />
+        </div>
+        <div>
+          <label>ဖုန်း</label>
+          <input id="newCustomerPhone" type="tel" placeholder="09..." />
+        </div>
+        <div>
+          <label>ယခင်ကျန်ငွေ (Ks)</label>
+          <input id="prevDueInput" type="number" inputmode="numeric" placeholder="0" min="0" oninput="calcPreview()" />
+        </div>
+        <div>
+          <label>ယနေ့ဝယ်ငွေ (Ks)</label>
+          <input id="todayBuyInput" type="number" inputmode="numeric" placeholder="0" min="0" oninput="calcPreview()" />
+        </div>
+        <div>
+          <label>ပေးငွေ (Ks)</label>
+          <input id="paidInput" type="number" inputmode="numeric" placeholder="0" min="0" oninput="calcPreview()" />
+        </div>
+        <div>
+          <label>ကျန်ငွေ</label>
+          <input id="previewDue" type="text" class="red-txt" readonly placeholder="0 Ks" />
+        </div>
+        <div>
+          <label>မှတ်ချက်</label>
+          <input id="noteInput" type="text" placeholder="မှတ်ချက်" />
+        </div>
+      </div>
+      <div class="actions">
+        <button class="green" id="saveBtn" onclick="saveRecord()">စာရင်းသိမ်းမည်</button>
+        <button class="sm" id="cancelEditBtn" style="display:none;" onclick="cancelEdit()">မပြင်တော့ပါ</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Customer လက်ကျန်စာရင်း</h2>
+      <div style="margin-bottom:10px;">
+        <input id="searchInput" type="text" placeholder="ရှာဖွေရန်..." oninput="renderAll()" />
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Customer</th>
+              <th>ဖုန်း</th>
+              <th>ယခင်ကျန်</th>
+              <th>နေ့ဝယ်</th>
+              <th>ပေးငွေ</th>
+              <th>လက်ရှိကျန်ငွေ</th>
+              <th>လုပ်ဆောင်ချက်</th>
+            </tr>
+          </thead>
+          <tbody id="customerTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "daily_myitter_clean_v1";
+    let state = loadState();
+    let editingId = null;
+
+    function emptyState() { return { customers: [] }; }
+    function num(v) {
+      const n = Number(String(v ?? "").replace(/,/g, "").trim());
+      return Number.isFinite(n) ? n : 0;
+    }
+    function fmt(n) { return `${num(n).toLocaleString("en-US")} Ks`; }
+    function calcBalance(c) { return num(c.prevDue) + num(c.todayBuy) - num(c.paid); }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return emptyState();
+        const parsed = JSON.parse(raw);
+        return { customers: Array.isArray(parsed.customers) ? parsed.customers : [] };
+      } catch {
+        return emptyState();
+      }
+    }
+    function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+    function clearInputs() {
+      ["newCustomerName", "newCustomerPhone", "prevDueInput", "todayBuyInput", "paidInput", "noteInput"]
+        .forEach((id) => { document.getElementById(id).value = ""; });
+      document.getElementById("previewDue").value = "";
+    }
+
+    function startEdit(id) {
+      const c = state.customers.find((x) => x.id === id);
+      if (!c) return;
+      editingId = id;
+      document.getElementById("formTitle").textContent = "စာရင်းပြင်ဆင်ရန်";
+      document.getElementById("editingName").textContent = c.name;
+      document.getElementById("editBanner").style.display = "block";
+      document.getElementById("customerSelectWrap").style.display = "none";
+      document.getElementById("saveBtn").textContent = "ပြင်ဆင်မှု သိမ်းမည်";
+      document.getElementById("saveBtn").className = "blue";
+      document.getElementById("cancelEditBtn").style.display = "inline-block";
+
+      document.getElementById("newCustomerName").value = c.name || "";
+      document.getElementById("newCustomerPhone").value = c.phone === "-" ? "" : (c.phone || "");
+      document.getElementById("prevDueInput").value = c.prevDue ? String(c.prevDue) : "";
+      document.getElementById("todayBuyInput").value = c.todayBuy ? String(c.todayBuy) : "";
+      document.getElementById("paidInput").value = c.paid ? String(c.paid) : "";
+      document.getElementById("noteInput").value = c.note || "";
+      calcPreview();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function cancelEdit() {
+      editingId = null;
+      document.getElementById("formTitle").textContent = "Customer ထည့်ရန် / စာရင်းပေါင်းရန်";
+      document.getElementById("editBanner").style.display = "none";
+      document.getElementById("customerSelectWrap").style.display = "block";
+      document.getElementById("saveBtn").textContent = "စာရင်းသိမ်းမည်";
+      document.getElementById("saveBtn").className = "green";
+      document.getElementById("cancelEditBtn").style.display = "none";
+      clearInputs();
+    }
+
+    function calcPreview() {
+      const prevRaw = document.getElementById("prevDueInput").value;
+      const todayRaw = document.getElementById("todayBuyInput").value;
+      const paidRaw = document.getElementById("paidInput").value;
+
+      if (editingId) {
+        document.getElementById("previewDue").value = fmt(num(prevRaw) + num(todayRaw) - num(paidRaw));
+        return;
+      }
+      const selId = document.getElementById("customerSelect").value;
+      const cust = state.customers.find((c) => c.id === selId);
+      const prev = prevRaw !== "" ? num(prevRaw) : (cust ? num(cust.prevDue) : 0);
+      const today = (cust ? num(cust.todayBuy) : 0) + num(todayRaw);
+      const paid = (cust ? num(cust.paid) : 0) + num(paidRaw);
+      document.getElementById("previewDue").value = fmt(prev + today - paid);
+    }
+
+    function saveRecord() {
+      const newName = document.getElementById("newCustomerName").value.trim();
+      const newPhone = document.getElementById("newCustomerPhone").value.trim();
+      const prevRaw = document.getElementById("prevDueInput").value;
+      const todayRaw = document.getElementById("todayBuyInput").value;
+      const paidRaw = document.getElementById("paidInput").value;
+      const note = document.getElementById("noteInput").value.trim();
+
+      if (editingId) {
+        const cust = state.customers.find((c) => c.id === editingId);
+        if (!cust) return cancelEdit();
+        if (!newName) return alert("Customer အမည် ထည့်ပါ။");
+        cust.name = newName;
+        cust.phone = newPhone || "-";
+        cust.prevDue = num(prevRaw);
+        cust.todayBuy = num(todayRaw);
+        cust.paid = num(paidRaw);
+        cust.note = note;
+        saveState();
+        cancelEdit();
+        renderAll();
+        return;
+      }
+
+      const addToday = num(todayRaw);
+      const addPaid = num(paidRaw);
+      let cust;
+
+      if (newName) {
+        cust = {
+          id: "c_" + Date.now(),
+          name: newName,
+          phone: newPhone || "-",
+          prevDue: prevRaw !== "" ? num(prevRaw) : 0,
+          todayBuy: addToday,
+          paid: addPaid,
+          note
+        };
+        state.customers.push(cust);
+      } else {
+        const selId = document.getElementById("customerSelect").value;
+        cust = state.customers.find((c) => c.id === selId);
+        if (!cust) return alert("Customer ရွေးပါ သို့မဟုတ် အမည်ထည့်ပါ။");
+        if (newPhone) cust.phone = newPhone;
+        if (prevRaw !== "") cust.prevDue = num(prevRaw);
+        cust.todayBuy = num(cust.todayBuy) + addToday;
+        cust.paid = num(cust.paid) + addPaid;
+        if (note) cust.note = note;
+      }
+
+      saveState();
+      clearInputs();
+      renderAll();
+    }
+
+    function renderSummary() {
+      const sumPrev = state.customers.reduce((s, c) => s + num(c.prevDue), 0);
+      const sumToday = state.customers.reduce((s, c) => s + num(c.todayBuy), 0);
+      const sumPaid = state.customers.reduce((s, c) => s + num(c.paid), 0);
+      const sumBalance = state.customers.reduce((s, c) => s + calcBalance(c), 0);
+
+      document.getElementById("sumPrev").textContent = fmt(sumPrev);
+      document.getElementById("sumToday").textContent = fmt(sumToday);
+      document.getElementById("sumPaid").textContent = fmt(sumPaid);
+      document.getElementById("sumBalance").textContent = fmt(sumBalance);
+    }
+
+    function renderSelectors() {
+      const sel = document.getElementById("customerSelect");
+      const current = sel.value;
+      sel.innerHTML = `<option value="">-- ရွေးပါ --</option>` + state.customers
+        .map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`)
+        .join("");
+      if (current && state.customers.some((c) => c.id === current)) sel.value = current;
+    }
+
+    function renderTable() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const rows = state.customers.filter((c) =>
+        !q ||
+        String(c.name).toLowerCase().includes(q) ||
+        String(c.phone || "").toLowerCase().includes(q)
+      );
+
+      document.getElementById("customerTableBody").innerHTML = rows
+        .map((c) => {
+          const bal = calcBalance(c);
+          return `
+            <tr>
+              <td>${escapeHtml(c.name)}</td>
+              <td>${escapeHtml(c.phone)}</td>
+              <td>${fmt(c.prevDue)}</td>
+              <td>${fmt(c.todayBuy)}</td>
+              <td>${fmt(c.paid)}</td>
+              <td class="${bal > 0 ? "green-txt" : ""}" style="font-weight:700">${fmt(bal)}</td>
+              <td class="actions">
+                <button class="sm blue" onclick="startEdit('${c.id}')">ပြင်</button>
+                <button class="sm" onclick="printReceipt('${c.id}')">Receipt</button>
+                <button class="sm red" onclick="deleteCustomer('${c.id}')">ဖျက်</button>
+              </td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    function deleteCustomer(id) {
+      const c = state.customers.find((x) => x.id === id);
+      if (!c) return;
+      if (!confirm(`${c.name} စာရင်းကို အပြီးဖျက်မှာ သေချာလား?`)) return;
+      state.customers = state.customers.filter((x) => x.id !== id);
+      if (editingId === id) cancelEdit();
+      saveState();
+      renderAll();
+    }
+
+    function printReceipt(id) {
+      const c = state.customers.find((x) => x.id === id);
+      if (!c) return;
+      const w = window.open("", "_blank", "width=380,height=500");
+      w.document.write(`
+        <html><body style="font-family:sans-serif;padding:16px">
+          <h3>Daily myitter</h3>
+          <div>Customer: <b>${escapeHtml(c.name)}</b> (${escapeHtml(c.phone)})</div>
+          <div>ယခင်ကျန်: ${fmt(c.prevDue)}</div>
+          <div>နေ့ဝယ်: ${fmt(c.todayBuy)}</div>
+          <div>ပေးငွေ: ${fmt(c.paid)}</div>
+          <hr/>
+          <div>လက်ရှိကျန်ငွေ: <b>${fmt(calcBalance(c))}</b></div>
+        </body></html>
+      `);
+      w.print();
+    }
+
+    function renderAll() {
+      renderSelectors();
+      renderSummary();
+      renderTable();
+    }
+
+    function exportCSV() {
+      const rows = [
+        ["Customer", "Phone", "PrevDue", "TodayBuy", "Paid", "Balance"],
+        ...state.customers.map((c) => [c.name, c.phone, c.prevDue, c.todayBuy, c.paid, calcBalance(c)])
+      ];
+      const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "daily-myitter-customers.csv";
+      a.click();
+    }
+
+    function backupJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "daily-myitter-backup.json";
+      a.click();
+    }
+
+    function restoreJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (Array.isArray(data.customers)) {
+            state = { customers: data.customers };
+            cancelEdit();
+            saveState();
+            renderAll();
+          }
+        } catch {
+          alert("JSON ဖိုင် မှားနေပါသည်။");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function resetAll() {
+      if (!confirm("စာရင်းအားလုံး အပြီးဖျက်မှာ သေချာလား?")) return;
+      localStorage.removeItem(STORAGE_KEY);
+      state = emptyState();
+      cancelEdit();
+      renderAll();
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // Single-file Icon + Manifest + Service Worker setup
+    const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="36" fill="#15803d"/><text x="96" y="118" text-anchor="middle" font-size="78" font-family="Arial,sans-serif" font-weight="700" fill="#ffffff">DM</text></svg>`;
+    const iconUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgIcon);
+    document.getElementById("appIconLink").href = iconUrl;
+    document.getElementById("appleIconLink").href = iconUrl;
+
+    const manifestBlob = new Blob([JSON.stringify({
+      name: "Daily myitter",
+      short_name: "Daily myitter",
+      start_url: "./",
+      scope: "./",
+      display: "standalone",
+      background_color: "#f4f6f8",
+      theme_color: "#15803d",
+      icons: [{ src: iconUrl, sizes: "192x192", type: "image/svg+xml" }]
+    })], { type: "application/manifest+json" });
+    document.getElementById("manifestLink").href = URL.createObjectURL(manifestBlob);
+
+    if ("serviceWorker" in navigator) {
+      const swCode = `
+        const CACHE = "daily-myitter-single-v1";
+        self.addEventListener("install", (e) => {
+          self.skipWaiting();
+        });
+        self.addEventListener("fetch", (e) => {
+          if (e.request.method !== "GET") return;
+          e.respondWith(
+            fetch(e.request).then((res) => {
+              const copy = res.clone();
+              caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
+              return res;
+            }).catch(() => caches.match(e.request))
+          );
+        });
+      `;
+      const swUrl = URL.createObjectURL(new Blob([swCode], { type: "application/javascript" }));
+      navigator.serviceWorker.register(swUrl).catch(() => {});
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
